@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Joc dels Oficis - Català A1</title>
+    <style>
+        :root {
+            --primary: #2563eb; /* Blau professional */
+            --accent: #f59e0b; /* Taronja atenció */
+            --success: #10b981;
+            --error: #ef4444;
+            --bg: #f3f4f6;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #app-container {
+            background: white;
+            width: 95%;
+            max-width: 450px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border-top: 8px solid var(--primary);
+        }
+
+        .padding { padding: 25px; }
+
+        .header {
+            background: #f8fafc;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid #e5e7eb;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        #sentence-box {
+            font-size: 1.25rem;
+            color: #1f2937;
+            margin: 20px 0;
+            line-height: 1.5;
+            min-height: 80px;
+        }
+
+        .blank-space {
+            color: var(--primary);
+            font-weight: bold;
+            border-bottom: 2px solid var(--accent);
+        }
+
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-ofici {
+            background: white;
+            border: 2px solid #e5e7eb;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-ofici:hover { border-color: var(--primary); }
+
+        /* Estats de resposta */
+        .is-correct { background-color: var(--success) !important; color: white; border-color: var(--success); }
+        .is-wrong { background-color: var(--error) !important; color: white; border-color: var(--error); }
+        .is-missing { border: 2px solid var(--success); background-color: #ecfdf5; }
+
+        #next-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 18px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 10px;
+            margin-top: 20px;
+            cursor: pointer;
+            display: none; /* S'activa en respondre */
+        }
+
+        #final-screen { display: none; text-align: center; }
+        .score-circle {
+            width: 100px; height: 100px; border-radius: 50%;
+            background: var(--primary); color: white;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2rem; margin: 20px auto;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div id="game-view" class="padding">
+        <div class="header">ELS OFICIS <span id="counter">1/10</span></div>
+        <div id="sentence-box">Carregant...</div>
+        <div id="options-box" class="options-list"></div>
+        <button id="next-btn" onclick="handleNext()">SEGÜENT ➔</button>
+    </div>
+
+    <div id="final-screen" class="padding">
+        <h2>Treball acabat!</h2>
+        <p>Has identificat correctament:</p>
+        <div class="score-circle" id="final-score">0</div>
+        <p>oficis de 10.</p>
+        <button class="btn-ofici" style="width:100%; text-align:center; background: var(--bg)" onclick="location.reload()">Torna a intentar-ho</button>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { q: "La <span class='blank-space'>____</span> explica la lliçó als alumnes.", a: "professora", alt: ["metgessa", "fruiter"] },
+        { q: "Si el cotxe no funciona, el porto al <span class='blank-space'>____</span>.", a: "mecànic", alt: ["bomber", "farmacèutic"] },
+        { q: "L' <span class='blank-space'>____</span> em posa una vacuna al braç.", a: "infermer", alt: ["fruiter", "mecànic"] },
+        { q: "Necessito medicaments, vaig a parlar amb el <span class='blank-space'>____</span>.", a: "farmacèutic", alt: ["metge", "servei de neteja"] },
+        { q: "La <span class='blank-space'>____</span> em visita perquè em fa mal el cap.", a: "metgessa", alt: ["professora", "infermer"] },
+        { q: "El <span class='blank-space'>____</span> ven pomes i taronges al mercat.", a: "fruiter", alt: ["mecànic", "metge"] },
+        { q: "L'equip de <span class='blank-space'>____</span> deixa l'oficina molt neta.", a: "servei de neteja", alt: ["bombers", "professora"] },
+        { q: "Els <span class='blank-space'>____</span> apaguen el foc a l'edifici.", a: "bombers", alt: ["mecànics", "fruiters"] },
+        { q: "El <span class='blank-space'>____</span> de l'hospital m'ha donat una recepta.", a: "metge", alt: ["infermer", "mecànic"] },
+        { q: "He de comprar plàtans a la parada del <span class='blank-space'>____</span>.", a: "fruiter", alt: ["farmacèutic", "metge"] }
+    ];
+
+    let currentIdx = 0;
+    let score = 0;
+    let canClick = true;
+
+    function start() {
+        canClick = true;
+        const data = questions[currentIdx];
+        document.getElementById("counter").innerText = `${currentIdx + 1}/10`;
+        document.getElementById("sentence-box").innerHTML = data.q;
+        document.getElementById("next-btn").style.display = "none";
+        
+        const box = document.getElementById("options-box");
+        box.innerHTML = "";
+        
+        const choices = [...data.alt, data.a].sort(() => Math.random() - 0.5);
+        
+        choices.forEach(txt => {
+            const b = document.createElement("button");
+            b.className = "btn-ofici";
+            b.innerText = txt;
+            b.onclick = () => verify(b, txt, data.a);
+            box.appendChild(b);
+        });
+    }
+
+    function verify(btn, val, correct) {
+        if (!canClick) return;
+        canClick = false;
+
+        const allButtons = document.querySelectorAll(".btn-ofici");
+        
+        if (val === correct) {
+            btn.classList.add("is-correct");
+            score++;
+        } else {
+            btn.classList.add("is-wrong");
+            allButtons.forEach(b => {
+                if (b.innerText === correct) b.classList.add("is-missing");
+            });
+        }
+
+        document.getElementById("next-btn").style.display = "block";
+    }
+
+    function handleNext() {
+        currentIdx++;
+        if (currentIdx < questions.length) {
+            start();
+        } else {
+            document.getElementById("game-view").style.display = "none";
+            document.getElementById("final-screen").style.display = "block";
+            document.getElementById("final-score").innerText = score;
+        }
+    }
+
+    start();
+</script>
+
+</body>
+</html>
